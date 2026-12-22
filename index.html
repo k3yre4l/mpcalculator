@@ -440,15 +440,15 @@
       },
       ozon: {
         price: 1899,
-        mpFee: 17.0,
-        ads: 8.0,
-        acq: 1.5,
+        mpFee: 52.0,
+        ads: 10.0,
+        acq: 0.5,
         cogs: 360,
         driverCost: 250,
         boxQty: 75,
-        logistics: 138,
+        logistics: 13,
         pvz: 15,
-        lastMileRub: 25,
+        lastMileRub: 0,
         targetProfit: 250
       },
       wb: {
@@ -466,11 +466,11 @@
       }
     };
 
-    let state = JSON.parse(localStorage.getItem('ue_calc_v9')) || JSON.parse(JSON.stringify(DEFAULT_STATE));
+    let state = JSON.parse(localStorage.getItem('ue_calc_v10')) || JSON.parse(JSON.stringify(DEFAULT_STATE));
     let lastRecommendedPrice = 0;
 
     function saveState() {
-      localStorage.setItem('ue_calc_v9', JSON.stringify(state));
+      localStorage.setItem('ue_calc_v10', JSON.stringify(state));
     }
 
     function parseDecimal(val) {
@@ -824,30 +824,30 @@
     }
 
     render(false);
-  // Закрывать клавиатуру при тапе по пустому месту вне полей ввода
-document.addEventListener('pointerdown', (e) => {
-  const active = document.activeElement;
-  if (!active) return;
-  const isInput = active.tagName === 'INPUT' || active.tagName === 'TEXTAREA';
-  if (!isInput) return;
 
-  // Если нажали не на само поле и не на другое поле ввода — убираем фокус
-  const clickedInput = e.target.closest('input, textarea, select, button');
-  if (!clickedInput) {
-    active.blur();
-  }
-});
+    // Закрывать клавиатуру при тапе по пустому месту вне полей ввода
+    document.addEventListener('pointerdown', (e) => {
+      const active = document.activeElement;
+      if (!active) return;
+      const isInput = active.tagName === 'INPUT' || active.tagName === 'TEXTAREA';
+      if (!isInput) return;
 
-// Закрывать клавиатуру по нажатию Enter / Готово и добавить кнопку "Готово" на все поля
-document.querySelectorAll('input[type="text"], input[type="number"]').forEach((input) => {
-  input.setAttribute('enterkeyhint', 'done');
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      input.blur();
-    }
-  });
-});
-</script>
+      const clickedInput = e.target.closest('input, textarea, select, button');
+      if (!clickedInput) {
+        active.blur();
+      }
+    });
+
+    // Закрывать клавиатуру по нажатию Enter / Готово
+    document.querySelectorAll('input[type="text"], input[type="number"]').forEach((input) => {
+      input.setAttribute('enterkeyhint', 'done');
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          input.blur();
+        }
+      });
+    });
+  </script>
 </body>
 </html>
