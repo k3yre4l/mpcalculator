@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="ru" style="color-scheme: light;">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="color-scheme" content="light" />
+  <title>Калькулятор юнит-экономики: Ozon и Wildberries</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      color-scheme: light !important;
+    }
+    html, body {
+      background-color: #f8fafc !important;
+      color: #0f172a !important;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+    input[type="number"],
+    input[type="text"] {
+      background-color: #ffffff !important;
+      color: #0f172a !important;
+      color-scheme: light !important;
+    }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    input[type="range"] {
+      accent-color: #2563eb;
+      cursor: pointer;
+    }
+    .tab-active-ozon {
+      background-color: #2563eb !important;
+      color: #ffffff !important;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+    }
+    .tab-active-wb {
+      background-color: #9333ea !important;
+      color: #ffffff !important;
+      box-shadow: 0 2px 8px rgba(147, 51, 234, 0.25);
+    }
+    .mode-btn-active {
+      background-color: #0f172a !important;
+      color: #ffffff !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen py-5 px-3 sm:px-6 lg:px-8">
+  <div class="max-w-6xl mx-auto">
+
+    <!-- Верхняя панель -->
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-5">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">Калькулятор юнит-экономики</h1>
+        <p id="mpSubtitle" class="text-sm text-slate-500 mt-0.5">Ozon (FBO) • Тарифы Ozon и расчёт чистой прибыли</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="bg-white p-1 rounded-xl border border-slate-200 inline-flex shadow-sm">
+          <button id="btnOzon" onclick="switchMarketplace('ozon')" class="px-4 py-2 rounded-lg text-sm font-semibold transition tab-active-ozon">
+            Ozon (FBO)
+          </button>
+          <button id="btnWb" onclick="switchMarketplace('wb')" class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+            Wildberries (WB)
+          </button>
+        </div>
+        <button onclick="resetDefaults()" class="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-100 transition">
+          Сбросить
+        </button>
+        <button id="copyBtn" onclick="copyReport()" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition shadow-sm">
+          Скопировать отчёт
+        </button>
+      </div>
+    </div>
+
+    <!-- Сводка сравнения Ozon vs WB -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+      <div onclick="switchMarketplace('ozon')" class="cursor-pointer bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between hover:border-blue-300 transition">
+        <div>
+          <div class="text-xs font-semibold text-blue-600 uppercase tracking-wider">Ozon (FBO)</div>
+          <div class="text-xs text-slate-500 mt-0.5">Цена: <span id="cmpOzonPrice" class="font-semibold text-slate-700">1 899 ₽</span></div>
+        </div>
+        <div class="text-right">
+          <div id="cmpOzonProfit" class="text-lg font-bold text-emerald-600">+0 ₽</div>
+          <div id="cmpOzonMargin" class="text-xs text-slate-500">Маржа: 0%</div>
+        </div>
+      </div>
+
+      <div onclick="switchMarketplace('wb')" class="cursor-pointer bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between hover:border-purple-300 transition">
+        <div>
+          <div class="text-xs font-semibold text-purple-600 uppercase tracking-wider">Wildberries (WB)</div>
+          <div class="text-xs text-slate-500 mt-0.5">Цена: <span id="cmpWbPrice" class="font-semibold text-slate-700">1 450 ₽</span></div>
+        </div>
+        <div class="text-right">
+          <div id="cmpWbProfit" class="text-lg font-bold text-emerald-600">+0 ₽</div>
+          <div id="cmpWbMargin" class="text-xs text-slate-500">Маржа: 0%</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Основная сетка -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- Левая колонка: Ввод параметров -->
+      <div class="lg:col-span-6 space-y-5">
+
+        <!-- 1. Цена продажи -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-lg bg-blue-50 text-blue-600 text-xs font-bold flex items-center justify-center">1</span>
+              <h2 class="font-bold text-slate-900 text-base">Цена продажи на сайте</h2>
+            </div>
+            <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-blue-50 text-blue-600">Выручка 100%</span>
+          </div>
+
+          <label class="block text-xs font-medium text-slate-600 mb-1.5">Цена продажи (₽)</label>
+          <div class="relative">
+            <input id="priceInput" type="text" inputmode="decimal" oninput="onPriceInput(this.value)"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <span class="absolute right-3.5 top-2.5 text-sm text-slate-400">₽</span>
+          </div>
+          <input id="priceRange" type="range" min="200" max="6000" step="10" oninput="onPriceRange(this.value)" class="w-full mt-3" />
+          <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+            <span>200 ₽</span>
+            <span>3 000 ₽</span>
+            <span>6 000 ₽</span>
+          </div>
+        </div>
+
+        <!-- 2. Процентные вычеты: Комиссия; Налог; Реклама; Эквайринг -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-lg bg-blue-50 text-blue-600 text-xs font-bold flex items-center justify-center">2</span>
+              <h2 id="mpSectionTitle" class="font-bold text-slate-900 text-base">Процентные вычеты (Ozon)</h2>
+            </div>
+            <span id="mpSectionBadge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-blue-50 text-blue-600">Тарифы Ozon</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label id="mpFeeLabel" class="text-xs font-medium text-slate-600">Комиссия Ozon (%)</label>
+                <span id="mpFeeRubHint" class="text-xs font-bold text-blue-600">0 ₽</span>
+              </div>
+              <div class="relative">
+                <input id="mpFeeInput" type="text" inputmode="decimal" oninput="updateField('mpFee', this.value)"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2 pr-8 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <span class="absolute right-3 top-2 text-xs text-slate-400">%</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-xs font-medium text-slate-600">Налог (%)</label>
+                <span id="taxRubHint" class="text-xs font-bold text-blue-600">0 ₽</span>
+              </div>
+              <div class="relative">
+                <input id="taxInput" type="text" inputmode="decimal" oninput="updateGlobalField('tax', this.value)"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2 pr-8 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <span class="absolute right-3 top-2 text-xs text-slate-400">%</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-xs font-medium text-slate-600">Реклама (%)</label>
+                <span id="adsRubHint" class="text-xs font-bold text-blue-600">0 ₽</span>
+              </div>
+              <div class="relative">
+                <input id="adsInput" type="text" inputmode="decimal" oninput="updateField('ads', this.value)"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2 pr-8 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <span class="absolute right-3 top-2 text-xs text-slate-400">%</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-xs font-medium text-slate-600">Эквайринг (%)</label>
+                <span id="acqRubHint" class="text-xs font-bold text-blue-600">0 ₽</span>
+              </div>
+              <div class="relative">
+                <input id="acqInput" type="text" inputmode="decimal" oninput="updateField('acq', this.value)"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2 pr-8 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <span class="absolute right-3 top-2 text-xs text-slate-400">%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Закупка, логистика и доставка -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-lg bg-blue-50 text-blue-600 text-xs font-bold flex items-center justify-center">3</span>
+              <h2 class="font-bold text-slate-900 text-base">Закупка, логистика и доставка</h2>
+            </div>
+            <span class="text-xs text-slate-400">В рублях на 1 шт.</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1.5">Себестоимость товара (₽)</label>
+              <div class="relative">
+                <input id="cogsInput" type="text" inputmode="decimal" oninput="updateField('cogs', this.value)"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2 pr-8 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <span class="absolute right-3 top-2 text-xs text-slate-400">₽</span>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-xs font-medium text-slate-600">Александр Фордовский (₽ / короб)</label>
+                <span id="driverPerUnitBadge" class="text-xs font-semibold text-blue-600">3,33 ₽/шт.</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div class="relative">
+                  <input id="driverCostInput" type="text" inputmode="decimal" oninput="updateField('driverCost', this.value)"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 pr-7 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  <span class="absolute right-2.5 top-2 text-[11px] text-slate-400">₽</span>
+                </div>
+                <div class="relative">
+                  <input id="boxQtyInput" type="text" inputmode="decimal" oninput="updateField('boxQty', this.value)"
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 pr-8 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  <span class="absolute right-2.5 top-2 text-[11px] text-slate-400">шт.</span>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1.5">Логистика до покупателя (₽)</label>
+              <div class="relative">
+                <input id="logisticsInput" type="text" inputmode="decimal" oninput="updateField('logistics', this.value)"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2 pr-8 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <span class="absolute right-3 top-2 text-xs text-slate-400">₽</span>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1.5">Доставка до ПВЗ (₽)</label>
+              <div class="relative">
+                <input id="pvzInput" type="text" inputmode="decimal" oninput="updateField('pvz', this.value)"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2 pr-8 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <span class="absolute right-3 top-2 text-xs text-slate-400">₽</span>
+              </div>
+            </div>
+
+            <!-- Последняя миля в рублях (только для Ozon) -->
+            <div id="lastMileBox" class="sm:col-span-2">
+              <label class="block text-xs font-medium text-slate-600 mb-1.5">Последняя миля (₽)</label>
+              <div class="relative">
+                <input id="lastMileRubInput" type="text" inputmode="decimal" oninput="updateField('lastMileRub', this.value)"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2 pr-8 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <span class="absolute right-3 top-2 text-xs text-slate-400">₽</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Постоянные расходы на офис (авторасчёт по шт. или от оборота) -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+            <div class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-lg bg-blue-50 text-blue-600 text-xs font-bold flex items-center justify-center">4</span>
+              <h2 class="font-bold text-slate-900 text-base">Постоянные расходы на офис</h2>
+            </div>
+
+            <div class="bg-slate-100 p-0.5 rounded-lg inline-flex self-start">
+              <button id="officeModeUnitsBtn" onclick="setOfficeMode('units')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold transition mode-btn-active">
+                По кол-ву (шт.)
+              </button>
+              <button id="officeModeTurnoverBtn" onclick="setOfficeMode('turnover')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition">
+                От оборота (%)
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1.5">Аренда офиса (₽/мес)</label>
+              <div class="relative">
+                <input id="rentInput" type="text" inputmode="decimal" oninput="updateGlobalField('rent', this.value)"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2 pr-8 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <span class="absolute right-3 top-2 text-xs text-slate-400">₽</span>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1.5">Прочие расходы на офис (₽/мес)</label>
+              <div class="relative">
+                <input id="officeMiscInput" type="text" inputmode="decimal" oninput="updateGlobalField('officeMisc', this.value)"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2 pr-8 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <span class="absolute right-3 top-2 text-xs text-slate-400">₽</span>
+              </div>
+            </div>
+
+            <div id="officeUnitsBox" class="sm:col-span-2">
+              <label class="block text-xs font-medium text-slate-600 mb-1.5">Среднее кол-во заказанных товаров в месяц (шт.)</label>
+              <div class="relative">
+                <input id="avgMonthlyUnitsInput" type="text" inputmode="decimal" oninput="updateGlobalField('avgMonthlyUnits', this.value)"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2 pr-9 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <span class="absolute right-3 top-2 text-xs text-slate-400">шт.</span>
+              </div>
+            </div>
+
+            <div id="officeTurnoverBox" class="hidden sm:col-span-2">
+              <label class="block text-xs font-medium text-slate-600 mb-1.5">Средний оборот магазина в месяц (₽)</label>
+              <div class="relative">
+                <input id="avgMonthlyTurnoverInput" type="text" inputmode="decimal" oninput="updateGlobalField('avgMonthlyTurnover', this.value)"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2 pr-8 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                <span class="absolute right-3 top-2 text-xs text-slate-400">₽</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
+            <div>
+              <div class="text-xs text-slate-500">Авторасчёт на 1 единицу товара:</div>
+              <div id="officeAutoFormulaHint" class="text-[11px] text-slate-400 mt-0.5">75 000 ₽ / 3 260 шт.</div>
+            </div>
+            <div class="text-right">
+              <div id="officeAutoUnitResult" class="text-base font-extrabold text-blue-600">23,01 ₽/шт.</div>
+              <div id="officeAutoPctResult" class="text-[11px] text-slate-500"></div>
+            </div>
+          </div>
+
+          <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <span>Итого офис в месяц: <strong id="totalOfficeMonth" class="text-slate-800">75 000 ₽</strong></span>
+            <span>Окупаемость офиса: <strong id="officeBreakevenTop" class="text-blue-600">0 шт./мес</strong></span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Правая колонка: Результаты, цена под желаемую прибыль и пошаговый отчёт -->
+      <div class="lg:col-span-6 space-y-5">
+
+        <!-- Раздел с чистой прибылью и точкой безубыточности -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div id="profitCard" class="bg-emerald-600 text-white rounded-2xl p-5 shadow-sm">
+            <div class="text-xs font-medium opacity-90">Чистая прибыль с 1 продажи</div>
+            <div id="unitProfitDisplay" class="text-3xl font-extrabold mt-1">+0,00 ₽</div>
+            <div id="unitMarginDisplay" class="text-xs mt-1.5 opacity-90">Рентабельность: 0,0% от цены</div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="text-xs font-medium text-slate-500">Точка безубыточности (офис)</div>
+            <div id="breakevenUnitsDisplay" class="text-2xl font-extrabold text-slate-900 mt-1">0 шт./мес</div>
+            <div id="zeroPriceSubDisplay" class="text-xs text-slate-500 mt-1.5">Цена выхода в 0 ₽: 0 ₽</div>
+          </div>
+        </div>
+
+        <!-- Раздел: Цена под желаемую чистую прибыль -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="font-bold text-slate-900 text-sm">Цена под желаемую чистую прибыль (₽)</h3>
+            <span class="text-xs text-slate-500">Точка 0 ₽: <strong id="zeroPriceDisplay" class="text-slate-800">0 ₽</strong></span>
+          </div>
+
+          <div class="flex items-center gap-3 mt-2">
+            <input id="targetProfitRange" type="range" min="0" max="1500" step="10" oninput="onTargetProfitRange(this.value)" class="flex-1" />
+            <div class="relative w-28">
+              <input id="targetProfitInput" type="text" inputmode="decimal" oninput="onTargetProfitChange(this.value)"
+                class="w-full rounded-xl border border-slate-300 px-3 py-1.5 pr-7 text-sm font-bold text-slate-900 text-right" />
+              <span class="absolute right-2.5 top-1.5 text-xs text-slate-400">₽</span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5 mt-3">
+            <button onclick="onTargetProfitPreset(0)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700">0 ₽ (в ноль)</button>
+            <button onclick="onTargetProfitPreset(150)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700">+150 ₽</button>
+            <button onclick="onTargetProfitPreset(250)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700">+250 ₽</button>
+            <button onclick="onTargetProfitPreset(400)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700">+400 ₽</button>
+            <button onclick="onTargetProfitPreset(600)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700">+600 ₽</button>
+          </div>
+
+          <div id="mpWarningBox" class="hidden mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800"></div>
+
+          <div class="mt-4 pt-3.5 border-t border-slate-100 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-xs text-slate-500">Цена для получения <strong id="targetProfitLabel">250 ₽</strong> чистыми:</div>
+              <div class="flex items-baseline gap-2 mt-0.5">
+                <span id="recommendedPriceDisplay" class="text-xl font-extrabold text-blue-600">0 ₽</span>
+                <span id="recMarkupInfo" class="text-xs text-slate-400"></span>
+              </div>
+            </div>
+            <button id="applyPriceBtn" onclick="applyRecommendedPrice()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition">
+              Подставить в цену
+            </button>
+          </div>
+        </div>
+
+        <!-- Пошаговый расчёт экономики на 1 единицу товара -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-bold text-slate-900 text-base">Пошаговый отчёт экономики на 1 шт.</h3>
+            <span id="reportMpBadge" class="text-xs font-medium text-slate-400">Ozon (FBO)</span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 text-left text-xs text-slate-400">
+                  <th class="pb-2 font-medium">Статья расчёта</th>
+                  <th class="pb-2 font-medium text-right">Ставка</th>
+                  <th class="pb-2 font-medium text-right">Сумма (₽)</th>
+                </tr>
+              </thead>
+              <tbody id="breakdownBody" class="divide-y divide-slate-100 text-slate-700">
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+    if (window.Telegram && window.Telegram.WebApp) {
+      window.Telegram.WebApp.ready();
+      window.Telegram.WebApp.expand();
+    }
+
+    const DEFAULT_STATE = {
+      activeMp: 'ozon',
+      global: {
+        tax: 11.6,
+        rent: 70000,
+        officeMisc: 5000,
+        officeMode: 'units',
+        avgMonthlyUnits: 3260,
+        avgMonthlyTurnover: 5880000
+      },
+      ozon: {
+        price: 1899,
+        mpFee: 17.0,
+        ads: 8.0,
+        acq: 1.5,
+        cogs: 360,
+        driverCost: 250,
+        boxQty: 75,
+        logistics: 138,
+        pvz: 15,
+        lastMileRub: 25,
+        targetProfit: 250
+      },
+      wb: {
+        price: 1450,
+        mpFee: 34.5,
+        ads: 8.0,
+        acq: 1.5,
+        cogs: 360,
+        driverCost: 250,
+        boxQty: 75,
+        logistics: 79,
+        pvz: 0,
+        lastMileRub: 0,
+        targetProfit: 250
+      }
+    };
+
+    let state = JSON.parse(localStorage.getItem('ue_calc_v9')) || JSON.parse(JSON.stringify(DEFAULT_STATE));
+    let lastRecommendedPrice = 0;
+
+    function saveState() {
+      localStorage.setItem('ue_calc_v9', JSON.stringify(state));
+    }
+
+    function parseDecimal(val) {
+      const cleaned = String(val ?? '').replace(/\s+/g, '').replace(',', '.');
+      const num = parseFloat(cleaned);
+      return isNaN(num) ? 0 : num;
+    }
+
+    function setInputVal(id, value, keepActiveInput) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (keepActiveInput && document.activeElement === el) return;
+      el.value = value;
+    }
+
+    function fmtRub(val) {
+      return Number(val || 0).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₽';
+    }
+
+    function fmtRubInt(val) {
+      return Math.round(Number(val || 0)).toLocaleString('ru-RU') + ' ₽';
+    }
+
+    function calcMetrics(mpKey) {
+      const d = state[mpKey];
+      const g = state.global;
+      const isOzon = mpKey === 'ozon';
+
+      const price = Number(d.price) || 0;
+      const mpFeePct = Number(d.mpFee) || 0;
+      const taxPct = Number(g.tax) || 0;
+      const adsPct = Number(d.ads) || 0;
+      const acqPct = Number(d.acq) || 0;
+
+      const totalOfficeMonth = (Number(g.rent) || 0) + (Number(g.officeMisc) || 0);
+      const isTurnoverMode = g.officeMode === 'turnover';
+      const avgUnits = Math.max(1, Number(g.avgMonthlyUnits) || 1);
+      const avgTurnover = Math.max(1, Number(g.avgMonthlyTurnover) || 1);
+
+      const officeSharePct = isTurnoverMode ? (totalOfficeMonth / avgTurnover) * 100 : 0;
+      const officePerUnit = isTurnoverMode
+        ? price * (officeSharePct / 100)
+        : totalOfficeMonth / avgUnits;
+
+      const mpFeeRub = price * (mpFeePct / 100);
+      const taxRub = price * (taxPct / 100);
+      const adsRub = price * (adsPct / 100);
+      const acqRub = price * (acqPct / 100);
+
+      const totalPct = mpFeePct + taxPct + adsPct + acqPct;
+      const totalPctRub = mpFeeRub + taxRub + adsRub + acqRub;
+      const afterPctRub = price - totalPctRub;
+
+      const cogs = Number(d.cogs) || 0;
+      const driverPerUnit = (Number(d.driverCost) || 0) / Math.max(1, Number(d.boxQty) || 1);
+      const logistics = Number(d.logistics) || 0;
+      const pvz = Number(d.pvz) || 0;
+      const lastMileRub = isOzon ? (Number(d.lastMileRub) || 0) : 0;
+
+      const fixedWithoutOffice = cogs + driverPerUnit + logistics + pvz + lastMileRub;
+      const totalFixedRub = fixedWithoutOffice + officePerUnit;
+      const profit = afterPctRub - totalFixedRub;
+      const marginPct = price > 0 ? (profit / price) * 100 : 0;
+
+      const effectivePct = totalPct + (isTurnoverMode ? officeSharePct : 0);
+      const effectiveFixed = isTurnoverMode ? fixedWithoutOffice : (fixedWithoutOffice + officePerUnit);
+      const remainShare = 1 - effectivePct / 100;
+
+      const zeroPrice = remainShare > 0.02 ? effectiveFixed / remainShare : 0;
+      const targetProfit = Number(d.targetProfit) || 0;
+      const recPrice = remainShare > 0.02 ? (effectiveFixed + targetProfit) / remainShare : 0;
+
+      const officeBreakevenUnits = profit > 0 ? Math.ceil(totalOfficeMonth / profit) : 0;
+
+      return {
+        isOzon, price,
+        mpFeePct, taxPct, adsPct, acqPct,
+        mpFeeRub, taxRub, adsRub, acqRub,
+        totalPct, totalPctRub, afterPctRub,
+        cogs, driverPerUnit, logistics, pvz, lastMileRub,
+        isTurnoverMode, officeSharePct, officePerUnit,
+        totalFixedRub, profit, marginPct,
+        zeroPrice, recPrice, targetProfit,
+        totalOfficeMonth, officeBreakevenUnits, avgUnits, avgTurnover
+      };
+    }
+
+    function render(keepActiveInput = false) {
+      const mp = state.activeMp;
+      const d = state[mp];
+      const g = state.global;
+      const m = calcMetrics(mp);
+      const isOzon = m.isOzon;
+
+      document.getElementById('btnOzon').className = isOzon
+        ? 'px-4 py-2 rounded-lg text-sm font-semibold transition tab-active-ozon'
+        : 'px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+      document.getElementById('btnWb').className = !isOzon
+        ? 'px-4 py-2 rounded-lg text-sm font-semibold transition tab-active-wb'
+        : 'px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+
+      document.getElementById('mpSubtitle').textContent = isOzon
+        ? 'Ozon (FBO) • Тарифы Ozon и расчёт чистой прибыли'
+        : 'Wildberries (WB) • Тарифы WB и расчёт чистой прибыли';
+      document.getElementById('mpSectionTitle').textContent = isOzon ? 'Процентные вычеты (Ozon)' : 'Процентные вычеты (WB)';
+      document.getElementById('mpSectionBadge').textContent = isOzon ? 'Тарифы Ozon' : 'Тарифы WB';
+      document.getElementById('mpFeeLabel').textContent = isOzon ? 'Комиссия Ozon (%)' : 'Комиссия WB (%)';
+      document.getElementById('reportMpBadge').textContent = isOzon ? 'Ozon (FBO)' : 'Wildberries (WB)';
+
+      document.getElementById('lastMileBox').style.display = isOzon ? 'block' : 'none';
+
+      document.getElementById('officeModeUnitsBtn').className = !m.isTurnoverMode
+        ? 'px-2.5 py-1 rounded-md text-[11px] font-semibold transition mode-btn-active'
+        : 'px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+      document.getElementById('officeModeTurnoverBtn').className = m.isTurnoverMode
+        ? 'px-2.5 py-1 rounded-md text-[11px] font-semibold transition mode-btn-active'
+        : 'px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition';
+
+      document.getElementById('officeUnitsBox').style.display = !m.isTurnoverMode ? 'block' : 'none';
+      document.getElementById('officeTurnoverBox').style.display = m.isTurnoverMode ? 'block' : 'none';
+
+      setInputVal('priceInput', d.price, keepActiveInput);
+      document.getElementById('priceRange').value = Math.min(6000, Math.max(200, d.price));
+
+      setInputVal('mpFeeInput', d.mpFee, keepActiveInput);
+      setInputVal('taxInput', g.tax, keepActiveInput);
+      setInputVal('adsInput', d.ads, keepActiveInput);
+      setInputVal('acqInput', d.acq, keepActiveInput);
+
+      setInputVal('cogsInput', d.cogs, keepActiveInput);
+      setInputVal('driverCostInput', d.driverCost, keepActiveInput);
+      setInputVal('boxQtyInput', d.boxQty, keepActiveInput);
+      setInputVal('logisticsInput', d.logistics, keepActiveInput);
+      setInputVal('pvzInput', d.pvz, keepActiveInput);
+      setInputVal('lastMileRubInput', d.lastMileRub, keepActiveInput);
+
+      setInputVal('rentInput', g.rent, keepActiveInput);
+      setInputVal('officeMiscInput', g.officeMisc, keepActiveInput);
+      setInputVal('avgMonthlyUnitsInput', g.avgMonthlyUnits, keepActiveInput);
+      setInputVal('avgMonthlyTurnoverInput', g.avgMonthlyTurnover, keepActiveInput);
+
+      document.getElementById('mpFeeRubHint').textContent = fmtRub(m.mpFeeRub);
+      document.getElementById('taxRubHint').textContent = fmtRub(m.taxRub);
+      document.getElementById('adsRubHint').textContent = fmtRub(m.adsRub);
+      document.getElementById('acqRubHint').textContent = fmtRub(m.acqRub);
+      document.getElementById('driverPerUnitBadge').textContent = fmtRub(m.driverPerUnit) + '/шт.';
+
+      document.getElementById('officeAutoUnitResult').textContent = fmtRub(m.officePerUnit) + '/шт.';
+      if (m.isTurnoverMode) {
+        document.getElementById('officeAutoFormulaHint').textContent = `${fmtRubInt(m.totalOfficeMonth)} / ${fmtRubInt(m.avgTurnover)} оборота`;
+        document.getElementById('officeAutoPctResult').textContent = `Доля от выручки: ${m.officeSharePct.toFixed(2)}%`;
+      } else {
+        document.getElementById('officeAutoFormulaHint').textContent = `${fmtRubInt(m.totalOfficeMonth)} / ${m.avgUnits.toLocaleString('ru-RU')} шт.`;
+        document.getElementById('officeAutoPctResult').textContent = m.price > 0 ? `${((m.officePerUnit / m.price) * 100).toFixed(2)}% от цены` : '';
+      }
+
+      document.getElementById('totalOfficeMonth').textContent = fmtRubInt(m.totalOfficeMonth);
+      document.getElementById('officeBreakevenTop').textContent = m.profit > 0
+        ? m.officeBreakevenUnits.toLocaleString('ru-RU') + ' шт./мес'
+        : 'убыток на ед.';
+
+      const profitCard = document.getElementById('profitCard');
+      profitCard.className = m.profit >= 0
+        ? 'bg-emerald-600 text-white rounded-2xl p-5 shadow-sm'
+        : 'bg-rose-600 text-white rounded-2xl p-5 shadow-sm';
+
+      const sign = m.profit > 0 ? '+' : '';
+      document.getElementById('unitProfitDisplay').textContent = sign + fmtRub(m.profit);
+      document.getElementById('unitMarginDisplay').textContent = `Рентабельность: ${m.marginPct.toFixed(1)}% от цены`;
+
+      document.getElementById('breakevenUnitsDisplay').textContent = m.profit > 0
+        ? m.officeBreakevenUnits.toLocaleString('ru-RU') + ' шт./мес'
+        : 'Нет окупаемости';
+      document.getElementById('zeroPriceSubDisplay').textContent = m.zeroPrice > 0
+        ? `Цена выхода в 0 ₽: ${fmtRubInt(m.zeroPrice)}`
+        : 'Снизьте % вычетов ниже 100%';
+
+      document.getElementById('targetProfitRange').value = Math.min(1500, Math.max(0, d.targetProfit));
+      setInputVal('targetProfitInput', d.targetProfit, keepActiveInput);
+      document.getElementById('targetProfitLabel').textContent = fmtRubInt(d.targetProfit);
+      document.getElementById('zeroPriceDisplay').textContent = m.zeroPrice > 0 ? fmtRubInt(m.zeroPrice) : 'недостижимо';
+
+      const warnBox = document.getElementById('mpWarningBox');
+      if (m.totalPct >= 75) {
+        warnBox.classList.remove('hidden');
+        warnBox.textContent = `Суммарные процентные вычеты составляют ${m.totalPct.toFixed(1)}% от цены (остаётся ${(100 - m.totalPct).toFixed(1)}%). Для Ozon указывайте чистую комиссию после вычета «Баллов за скидки», иначе расчётная цена завышается.`;
+      } else {
+        warnBox.classList.add('hidden');
+      }
+
+      lastRecommendedPrice = Math.ceil(m.recPrice);
+      if (m.recPrice > 0) {
+        document.getElementById('recommendedPriceDisplay').textContent = fmtRubInt(lastRecommendedPrice);
+        const roiPct = m.cogs > 0 ? ((m.targetProfit / m.cogs) * 100).toFixed(0) : 0;
+        document.getElementById('recMarkupInfo').textContent = `(ROI к закупке: +${roiPct}%)`;
+      } else {
+        document.getElementById('recommendedPriceDisplay').textContent = 'Снизьте % (<100%)';
+        document.getElementById('recMarkupInfo').textContent = '';
+      }
+
+      const rows = [
+        { name: 'Цена продажи на сайте', rate: '100%', val: fmtRub(m.price), bold: true },
+        { name: isOzon ? 'Комиссия Ozon' : 'Комиссия WB', rate: `${m.mpFeePct}%`, val: '−' + fmtRub(m.mpFeeRub) },
+        { name: 'Налог', rate: `${m.taxPct}%`, val: '−' + fmtRub(m.taxRub) },
+        { name: 'Реклама', rate: `${m.adsPct}%`, val: '−' + fmtRub(m.adsRub) },
+        { name: 'Эквайринг', rate: `${m.acqPct}%`, val: '−' + fmtRub(m.acqRub) },
+        {
+          name: 'Остаток после всех процентов',
+          rate: `${(100 - m.totalPct).toFixed(2)}%`,
+          val: fmtRub(m.afterPctRub),
+          highlight: 'bg-slate-50 font-semibold text-slate-900'
+        },
+        { name: 'Себестоимость товара', rate: 'фикс.', val: '−' + fmtRub(m.cogs) },
+        { name: 'Логистика до покупателя', rate: 'фикс.', val: '−' + fmtRub(m.logistics) },
+        { name: 'Доставка до ПВЗ', rate: 'фикс.', val: '−' + fmtRub(m.pvz) }
+      ];
+
+      if (isOzon) {
+        rows.push({ name: 'Последняя миля', rate: 'фикс.', val: '−' + fmtRub(m.lastMileRub) });
+      }
+
+      rows.push(
+        { name: `Александр Фордовский (${d.driverCost} ₽ / ${d.boxQty} шт.)`, rate: 'фикс.', val: '−' + fmtRub(m.driverPerUnit) },
+        {
+          name: m.isTurnoverMode ? 'Расходы на офис (от оборота)' : 'Расходы на офис (по кол-ву шт.)',
+          rate: m.isTurnoverMode ? `${m.officeSharePct.toFixed(2)}%` : 'авто',
+          val: '−' + fmtRub(m.officePerUnit)
+        },
+        {
+          name: 'Чистая прибыль с 1 единицы',
+          rate: `${m.marginPct.toFixed(1)}%`,
+          val: sign + fmtRub(m.profit),
+          highlight: m.profit >= 0 ? 'bg-emerald-50 font-bold text-emerald-700' : 'bg-rose-50 font-bold text-rose-700'
+        }
+      );
+
+      document.getElementById('breakdownBody').innerHTML = rows.map(r => `
+        <tr class="${r.highlight || ''}">
+          <td class="py-2.5 pr-2 ${r.bold ? 'font-bold text-slate-900' : ''}">${r.name}</td>
+          <td class="py-2.5 px-2 text-right text-xs text-slate-500 whitespace-nowrap">${r.rate}</td>
+          <td class="py-2.5 pl-2 text-right whitespace-nowrap ${r.bold ? 'font-bold text-slate-900' : ''}">${r.val}</td>
+        </tr>
+      `).join('');
+
+      const oz = calcMetrics('ozon');
+      const wb = calcMetrics('wb');
+      document.getElementById('cmpOzonPrice').textContent = fmtRubInt(oz.price);
+      document.getElementById('cmpOzonProfit').textContent = (oz.profit > 0 ? '+' : '') + fmtRub(oz.profit);
+      document.getElementById('cmpOzonProfit').className = oz.profit >= 0 ? 'text-lg font-bold text-emerald-600' : 'text-lg font-bold text-rose-600';
+      document.getElementById('cmpOzonMargin').textContent = `Маржа: ${oz.marginPct.toFixed(1)}%`;
+
+      document.getElementById('cmpWbPrice').textContent = fmtRubInt(wb.price);
+      document.getElementById('cmpWbProfit').textContent = (wb.profit > 0 ? '+' : '') + fmtRub(wb.profit);
+      document.getElementById('cmpWbProfit').className = wb.profit >= 0 ? 'text-lg font-bold text-emerald-600' : 'text-lg font-bold text-rose-600';
+      document.getElementById('cmpWbMargin').textContent = `Маржа: ${wb.marginPct.toFixed(1)}%`;
+    }
+
+    function switchMarketplace(mp) {
+      state.activeMp = mp;
+      saveState();
+      render(false);
+    }
+
+    function setOfficeMode(mode) {
+      state.global.officeMode = mode;
+      saveState();
+      render(false);
+    }
+
+    function onPriceInput(val) {
+      state[state.activeMp].price = parseDecimal(val);
+      saveState();
+      render(true);
+    }
+
+    function onPriceRange(val) {
+      state[state.activeMp].price = parseDecimal(val);
+      saveState();
+      render(false);
+    }
+
+    function updateField(key, val) {
+      state[state.activeMp][key] = parseDecimal(val);
+      saveState();
+      render(true);
+    }
+
+    function updateGlobalField(key, val) {
+      state.global[key] = parseDecimal(val);
+      saveState();
+      render(true);
+    }
+
+    function onTargetProfitChange(val) {
+      state[state.activeMp].targetProfit = parseDecimal(val);
+      saveState();
+      render(true);
+    }
+
+    function onTargetProfitRange(val) {
+      state[state.activeMp].targetProfit = parseDecimal(val);
+      saveState();
+      render(false);
+    }
+
+    function onTargetProfitPreset(val) {
+      state[state.activeMp].targetProfit = val;
+      saveState();
+      render(false);
+    }
+
+    function applyRecommendedPrice() {
+      if (lastRecommendedPrice > 0) {
+        state[state.activeMp].price = lastRecommendedPrice;
+        saveState();
+        render(false);
+      }
+    }
+
+    function resetDefaults() {
+      state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      saveState();
+      render(false);
+    }
+
+    function copyReport() {
+      const mp = state.activeMp;
+      const m = calcMetrics(mp);
+      const title = m.isOzon ? 'Ozon (FBO)' : 'Wildberries (WB)';
+      const lines = [
+        `Юнит-экономика (${title})`,
+        `Цена продажи: ${fmtRub(m.price)}`,
+        `Процентные вычеты (${m.totalPct.toFixed(2)}%): −${fmtRub(m.totalPctRub)}`,
+        `Остаток после процентов: ${fmtRub(m.afterPctRub)}`,
+        `Себестоимость: −${fmtRub(m.cogs)}`,
+        `Логистика: −${fmtRub(m.logistics)} | Доставка до ПВЗ: −${fmtRub(m.pvz)}`
+      ];
+      if (m.isOzon) {
+        lines.push(`Последняя миля: −${fmtRub(m.lastMileRub)}`);
+      }
+      lines.push(
+        `Александр Фордовский: −${fmtRub(m.driverPerUnit)} | Офис: −${fmtRub(m.officePerUnit)}`,
+        `Чистая прибыль с 1 шт.: ${m.profit > 0 ? '+' : ''}${fmtRub(m.profit)} (${m.marginPct.toFixed(1)}%)`
+      );
+
+      navigator.clipboard.writeText(lines.join('\n')).then(() => {
+        const btn = document.getElementById('copyBtn');
+        btn.textContent = 'Скопировано!';
+        setTimeout(() => { btn.textContent = 'Скопировать отчёт'; }, 1500);
+      });
+    }
+
+    render(false);
+  </script>
+</body>
+</html>
